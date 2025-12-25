@@ -10,11 +10,19 @@ let isOverCenter = false;
 let trapezoidMeshes = [];
 let longPressTimer = null;
 let longPressStarted = false;
-let selectedZoneFace = null; // 👈 NUEVA VARIABLE: rastrea la zona seleccionada
-// AGREGAR:
+let selectedZoneFace = null;
 let lastTapTime = 0;
 let lastTappedFace = null;
 const DOUBLE_TAP_DELAY = 500;
+
+// Variables de optimización de rendimiento
+let performanceSettings = null;
+let isIdleMode = false;
+let lastInteractionTime = Date.now();
+let currentFPS = 60;
+let frameCount = 0;
+let lastFrameTime = Date.now();
+const IDLE_TIMEOUT = 3000; // 3 segundos sin interacción = modo idle
 
 // Configuración de zonas con colores específicos
 const zones = {
@@ -136,14 +144,30 @@ function init() {
         console.error('Canvas container not found');
         return;
     }
-    
+
+    // Obtener configuración de rendimiento
+    performanceSettings = window.performanceManager?.get3DSettings() || {
+        antialias: true,
+        pixelRatio: window.devicePixelRatio,
+        particleCount: 300,
+        targetFPS: 60,
+        enableFog: true,
+        idleFPS: 30
+    };
+
+    currentFPS = performanceSettings.targetFPS;
+
     raycaster = new THREE.Raycaster();
     mouse = new THREE.Vector2();
-    
+
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0D1B2A);
-    scene.fog = new THREE.Fog(0x0D1B2A, 10, 50);
-    
+
+    // Fog solo si está habilitado en configuración
+    if (performanceSettings.enableFog) {
+        scene.fog = new THREE.Fog(0x0D1B2A, 10, 50);
+    }
+
     camera = new THREE.PerspectiveCamera(
         75,
         container.clientWidth / container.clientHeight,
@@ -151,10 +175,14 @@ function init() {
         1000
     );
     camera.position.set(5, 4, 5);
-    
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+
+    // Usar configuración de antialias y pixelRatio
+    renderer = new THREE.WebGLRenderer({
+        antialias: performanceSettings.antialias,
+        alpha: true
+    });
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setPixelRatio(performanceSettings.pixelRatio);
     container.appendChild(renderer.domElement);
     
     controls = new OrbitControls(camera, renderer.domElement);
@@ -187,7 +215,28 @@ function init() {
     createHypercube();
     createParticles();
     animate();
-    
+
+    // Listener para cambios de modo de rendimiento en tiempo real
+    window.addEventListener('performanceModeChange', (e) => {
+        console.log('🔄 Modo de rendimiento cambiado en 3D:', e.detail);
+        performanceSettings = window.performanceManager.get3DSettings();
+        currentFPS = performanceSettings.targetFPS;
+
+        // Actualizar pixelRatio del renderer
+        renderer.setPixelRatio(performanceSettings.pixelRatio);
+
+        // Actualizar fog
+        if (performanceSettings.enableFog && !scene.fog) {
+            scene.fog = new THREE.Fog(0x0D1B2A, 10, 50);
+        } else if (!performanceSettings.enableFog && scene.fog) {
+            scene.fog = null;
+        }
+
+        // Si cambió la cantidad de partículas, recrear
+        // (simplificado: solo log, recrear requiere más trabajo)
+        console.log('🔸 Nueva configuración 3D:', performanceSettings);
+    });
+
     setTimeout(() => {
         const loadingScreen = document.getElementById('loading-screen');
         if (loadingScreen) {
@@ -378,13 +427,14 @@ function createCubeWireframe(vertices) {
 
 function createParticles() {
     const particlesGeometry = new THREE.BufferGeometry();
-    const particlesCnt = 300;
+    // Usar configuración de rendimiento para cantidad de partículas
+    const particlesCnt = performanceSettings?.particleCount || 300;
     const posArray = new Float32Array(particlesCnt * 3);
-    
+
     for(let i = 0; i < particlesCnt * 3; i++) {
         posArray[i] = (Math.random() - 0.5) * 50;
     }
-    
+
     particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
     const particlesMaterial = new THREE.PointsMaterial({
         size: 0.01,
@@ -392,12 +442,14 @@ function createParticles() {
         transparent: true,
         opacity: 0.3
     });
-    
+
     const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
     scene.add(particlesMesh);
 }
 
 function onMouseMove(event) {
+    registerInteraction(); // Registrar interacción para prevenir modo idle
+
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -468,8 +520,10 @@ function onMouseMove(event) {
 }
 
 function onHypercubeClick(event) {
+    registerInteraction(); // Registrar interacción
+
     const isTouch = event.type === 'touchend';
-    
+
     if (isTouch) {
         if (longPressTimer) {
             clearTimeout(longPressTimer);
@@ -603,8 +657,10 @@ function selectZone(object) {
 }
 
 function onTouchStart(event) {
+    registerInteraction(); // Registrar interacción
+
     if (event.touches.length !== 1) return;
-    
+
     const touch = event.touches[0];
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((touch.clientX - rect.left) / rect.width) * 2 - 1;
@@ -735,19 +791,55 @@ function hideTartaroPanel() {
 
 function animate() {
     requestAnimationFrame(animate);
-    
-    if (hypercube) {
-        hypercube.rotation.x += 0.001;
-        hypercube.rotation.y += 0.0015;
+
+    // Control de FPS basado en rendimiento e inactividad
+    const now = Date.now();
+    const timeSinceLastInteraction = now - lastInteractionTime;
+
+    // Determinar si estamos en modo idle
+    if (timeSinceLastInteraction > IDLE_TIMEOUT && !isIdleMode) {
+        isIdleMode = true;
+        currentFPS = performanceSettings?.idleFPS || 15;
+    } else if (timeSinceLastInteraction <= IDLE_TIMEOUT && isIdleMode) {
+        isIdleMode = false;
+        currentFPS = performanceSettings?.targetFPS || 60;
     }
-    
-    if (innerCube) {
+
+    // Throttle de FPS
+    const fpsInterval = 1000 / currentFPS;
+    const elapsed = now - lastFrameTime;
+
+    if (elapsed < fpsInterval) {
+        return; // Skip este frame
+    }
+
+    lastFrameTime = now - (elapsed % fpsInterval);
+    frameCount++;
+
+    // Animaciones del cubo (más lentas en modo bajo rendimiento)
+    if (hypercube) {
+        const rotationSpeed = performanceSettings?.targetFPS === 30 ? 0.0005 : 0.001;
+        hypercube.rotation.x += rotationSpeed;
+        hypercube.rotation.y += rotationSpeed * 1.5;
+    }
+
+    // Pulsación del cubo interior (desactivar en idle)
+    if (innerCube && !isIdleMode) {
         const pulse = Math.sin(Date.now() * 0.001) * 0.03 + 1;
         innerCube.scale.set(pulse, pulse, pulse);
     }
-    
+
     controls.update();
     renderer.render(scene, camera);
+}
+
+// Función para registrar interacción (resetear timer de idle)
+function registerInteraction() {
+    lastInteractionTime = Date.now();
+    if (isIdleMode) {
+        isIdleMode = false;
+        currentFPS = performanceSettings?.targetFPS || 60;
+    }
 }
 
 function onWindowResize() {

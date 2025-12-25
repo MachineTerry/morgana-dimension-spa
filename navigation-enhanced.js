@@ -14,31 +14,48 @@ const zoneBackgrounds = {
 };
 
 // Función para cargar una zona con imagen de fondo
-function loadZone(zoneIndex) {
+async function loadZone(zoneIndex) {
     console.log('🎯 loadZone llamada con:', zoneIndex);
-    
+
     const cubeView = document.getElementById('cube-view');
     const zoneView = document.getElementById('zone-view');
-    
+
     // Obtener datos de la zona
     const zone = zonesData[zoneIndex];
     if (!zone) {
         console.error('❌ Zona no encontrada:', zoneIndex);
         return;
     }
-    
+
     console.log('✅ Zona encontrada:', zone.name);
-    
+
     // Limpiar vista de zona
     zoneView.innerHTML = '';
-    
+
     // Establecer atributo data-zone para estilos específicos
     zoneView.setAttribute('data-zone', zoneIndex);
-    
+
     // Crear fondo de imagen
     const background = document.createElement('div');
     background.className = 'zone-background';
-    background.style.backgroundImage = `url('${zoneBackgrounds[zoneIndex]}')`;
+
+    // Lazy load de imagen si es necesario
+    const imagePath = zoneBackgrounds[zoneIndex];
+    if (!preloadedImages.has(imagePath)) {
+        // Mostrar placeholder mientras carga
+        background.style.backgroundColor = 'rgba(13, 27, 42, 0.95)';
+        background.innerHTML = '<div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #56C1D3; font-size: 20px;">Cargando...</div>';
+
+        // Cargar imagen bajo demanda
+        try {
+            await loadImageOnDemand(imagePath, zoneIndex);
+            background.innerHTML = ''; // Limpiar placeholder
+        } catch (err) {
+            console.error('Error cargando imagen:', err);
+        }
+    }
+
+    background.style.backgroundImage = `url('${imagePath}')`;
     zoneView.appendChild(background);
     
     // Crear overlay de color (los estilos están en styles-enhanced.css)
@@ -141,14 +158,59 @@ function toggleMusic() {
     }
 }
 
-// Función para precargar imágenes de fondo
+// Cache de imágenes precargadas
+const preloadedImages = new Set();
+
+// Función para precargar imágenes de fondo (solo en modo alto rendimiento)
 function preloadBackgrounds() {
+    const imageSettings = window.performanceManager?.getImageSettings() || { preloadAll: false };
+
+    // Si está en modo bajo rendimiento, no precargar todas las imágenes
+    if (!imageSettings.preloadAll) {
+        console.log('⚡ Modo optimizado: Lazy loading de imágenes habilitado');
+        return;
+    }
+
     console.log('📸 Precargando imágenes de fondo...');
     Object.entries(zoneBackgrounds).forEach(([zone, imagePath]) => {
+        preloadImage(imagePath, zone);
+    });
+}
+
+// Función para precargar una imagen individual
+function preloadImage(imagePath, zone) {
+    if (preloadedImages.has(imagePath)) {
+        return; // Ya precargada
+    }
+
+    const img = new Image();
+    img.src = imagePath;
+    img.onload = () => {
+        preloadedImages.add(imagePath);
+        console.log(`✅ Imagen cargada [${zone}]:`, imagePath);
+    };
+    img.onerror = () => console.error(`❌ Error cargando [${zone}]:`, imagePath);
+}
+
+// Función para cargar imagen bajo demanda (lazy loading)
+function loadImageOnDemand(imagePath, zone) {
+    return new Promise((resolve, reject) => {
+        if (preloadedImages.has(imagePath)) {
+            resolve();
+            return;
+        }
+
         const img = new Image();
+        img.onload = () => {
+            preloadedImages.add(imagePath);
+            console.log(`✅ Imagen lazy-loaded [${zone}]:`, imagePath);
+            resolve();
+        };
+        img.onerror = () => {
+            console.error(`❌ Error lazy-loading [${zone}]:`, imagePath);
+            reject();
+        };
         img.src = imagePath;
-        img.onload = () => console.log(`✅ Imagen cargada [${zone}]:`, imagePath);
-        img.onerror = () => console.error(`❌ Error cargando [${zone}]:`, imagePath);
     });
 }
 
@@ -156,13 +218,26 @@ function preloadBackgrounds() {
 window.loadZone = loadZone;
 window.backToCube = backToCube;
 window.toggleMusic = toggleMusic;
+window.preloadImage = preloadImage;
 
-// Precargar imágenes al cargar la página
+// Precargar imágenes al cargar la página (solo si no es bajo rendimiento)
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', preloadBackgrounds);
+    document.addEventListener('DOMContentLoaded', () => {
+        // Esperar a que performanceManager esté listo
+        setTimeout(preloadBackgrounds, 100);
+    });
 } else {
-    preloadBackgrounds();
+    setTimeout(preloadBackgrounds, 100);
 }
+
+// Escuchar cambios de modo de rendimiento
+window.addEventListener('performanceModeChange', (e) => {
+    console.log('🔄 Modo de rendimiento cambiado:', e.detail);
+    // Si cambia a alto rendimiento, precargar imágenes
+    if (!e.detail.isLowPerformanceMode && preloadedImages.size === 0) {
+        preloadBackgrounds();
+    }
+});
 
 // Debug: Verificar que todo está disponible
 console.log('🚀 Navigation enhanced cargado');

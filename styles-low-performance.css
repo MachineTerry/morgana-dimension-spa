@@ -1,0 +1,315 @@
+/**
+ * Estilos para modo de bajo rendimiento
+ * Este archivo sobrescribe estilos pesados cuando se activa .low-performance en body
+ */
+
+/* ========== PANEL DE CONFIGURACIÓN ========== */
+.performance-toggle {
+    position: fixed;
+    top: 70px;
+    right: 20px;
+    background: rgba(13, 27, 42, 0.9);
+    border: 2px solid #56C1D3;
+    color: #56C1D3;
+    padding: 10px 15px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 24px;
+    z-index: 10001;
+    transition: all 0.3s ease;
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.performance-toggle:hover {
+    background: rgba(86, 193, 211, 0.2);
+    transform: scale(1.1);
+}
+
+.performance-toggle.low-performance-active {
+    border-color: #FFD700;
+    color: #FFD700;
+    animation: pulse-performance 2s infinite;
+}
+
+@keyframes pulse-performance {
+    0%, 100% {
+        box-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
+    }
+    50% {
+        box-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+    }
+}
+
+.performance-panel {
+    position: fixed;
+    top: 130px;
+    right: 20px;
+    background: rgba(13, 27, 42, 0.95);
+    border: 2px solid #56C1D3;
+    border-radius: 10px;
+    padding: 20px;
+    z-index: 10002;
+    min-width: 300px;
+    max-width: 400px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+    color: #fff;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.performance-panel.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-10px);
+}
+
+.performance-panel h3 {
+    margin: 0 0 15px 0;
+    color: #56C1D3;
+    font-size: 18px;
+    border-bottom: 1px solid rgba(86, 193, 211, 0.3);
+    padding-bottom: 10px;
+}
+
+.performance-options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.performance-options label {
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    border: 2px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.performance-options label:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(86, 193, 211, 0.5);
+}
+
+.performance-options input[type="radio"] {
+    display: none;
+}
+
+.performance-options input[type="radio"]:checked + span {
+    color: #FFD700;
+}
+
+.performance-options input[type="radio"]:checked ~ * {
+    border-color: #56C1D3;
+}
+
+.performance-options label:has(input[type="radio"]:checked) {
+    background: rgba(86, 193, 211, 0.15);
+    border-color: #56C1D3;
+}
+
+.performance-options span {
+    font-weight: bold;
+    color: #9C8BA7;
+    margin-bottom: 4px;
+    transition: color 0.2s ease;
+}
+
+.performance-options small {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    line-height: 1.3;
+}
+
+.performance-info {
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 5px;
+    border-left: 3px solid #56C1D3;
+}
+
+.performance-info small {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+    line-height: 1.4;
+}
+
+/* ========== OPTIMIZACIONES DE BAJO RENDIMIENTO ========== */
+
+/* Desactivar backdrop-filter (muy costoso para GPU) */
+body.low-performance header,
+body.low-performance .about-section,
+body.low-performance .structure-section,
+body.low-performance .translation-demo,
+body.low-performance .features-section,
+body.low-performance #canvas-container,
+body.low-performance .zone-overlay,
+body.low-performance .protected-zone-seal {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* Desactivar text-shadow (costoso con múltiples sombras) */
+body.low-performance h1,
+body.low-performance h2,
+body.low-performance h3,
+body.low-performance p,
+body.low-performance em,
+body.low-performance strong,
+body.low-performance .zone-title {
+    text-shadow: none !important;
+}
+
+/* Desactivar box-shadow */
+body.low-performance .room-card,
+body.low-performance .feature-box,
+body.low-performance .timeline-step,
+body.low-performance .about-section,
+body.low-performance .structure-section,
+body.low-performance header,
+body.low-performance #canvas-container,
+body.low-performance .zone-card,
+body.low-performance .zone-section {
+    box-shadow: none !important;
+}
+
+/* Simplificar transiciones (reducir de "all" a propiedades específicas) */
+body.low-performance * {
+    transition: opacity 0.2s ease !important;
+}
+
+/* Desactivar animaciones complejas */
+body.low-performance .zone-background {
+    animation: none !important;
+}
+
+/* Cambiar background-attachment de fixed a scroll (evita repaint continuo) */
+body.low-performance #cube-view,
+body.low-performance .zone-background {
+    background-attachment: scroll !important;
+}
+
+/* Reducir blur en imágenes (si quedan) */
+body.low-performance img {
+    filter: none !important;
+}
+
+/* Simplificar gradientes complejos */
+body.low-performance .zone-background::before {
+    background: rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Desactivar transforms complejos en hover */
+body.low-performance .room-card:hover,
+body.low-performance .feature-box:hover,
+body.low-performance button:hover {
+    transform: none !important;
+}
+
+/* Reducir opacidad de overlays (menos capas de composición) */
+body.low-performance .zone-overlay {
+    opacity: 0.6 !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Simplificar bordes con gradientes */
+body.low-performance .room-card,
+body.low-performance .feature-box {
+    border: 1px solid rgba(86, 193, 211, 0.3) !important;
+}
+
+/* Canvas container - sin blur */
+body.low-performance #canvas-container {
+    background: rgba(0, 0, 0, 0.6) !important;
+    border: 2px solid rgba(86, 193, 211, 0.5) !important;
+}
+
+/* Desactivar efectos de partículas si existen en CSS */
+body.low-performance .particle,
+body.low-performance .glow-effect {
+    display: none !important;
+}
+
+/* Reducir complejidad de timeline */
+body.low-performance .timeline-step::before {
+    box-shadow: none !important;
+}
+
+/* Modo de carga de imágenes - mostrar placeholder mientras carga */
+body.low-performance img:not([src]),
+body.low-performance img[data-lazy] {
+    background: linear-gradient(90deg,
+        rgba(86, 193, 211, 0.1) 0%,
+        rgba(86, 193, 211, 0.2) 50%,
+        rgba(86, 193, 211, 0.1) 100%
+    );
+    background-size: 200% 100%;
+    min-height: 200px;
+}
+
+/* Reducir resolución de canvas en dispositivos de alto DPI */
+body.low-performance canvas {
+    image-rendering: auto;
+}
+
+/* Simplificar loading screen */
+body.low-performance #loading-screen {
+    backdrop-filter: none !important;
+    background: rgba(13, 27, 42, 0.95) !important;
+}
+
+/* Optimizaciones para móviles en modo bajo rendimiento */
+@media (max-width: 768px) {
+    body.low-performance .performance-panel {
+        right: 10px;
+        left: 10px;
+        max-width: calc(100% - 20px);
+    }
+
+    body.low-performance .performance-toggle {
+        top: 60px;
+        right: 10px;
+    }
+
+    /* Reducir padding y márgenes para ahorrar espacio */
+    body.low-performance .container {
+        padding: 10px !important;
+    }
+
+    body.low-performance header,
+    body.low-performance .about-section,
+    body.low-performance .structure-section {
+        padding: 15px !important;
+        margin: 10px 0 !important;
+    }
+}
+
+/* Indicador visual de modo activo */
+body.low-performance::before {
+    content: '⚡ Modo Optimizado';
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: rgba(255, 215, 0, 0.15);
+    border: 1px solid rgba(255, 215, 0, 0.5);
+    color: #FFD700;
+    padding: 8px 12px;
+    border-radius: 5px;
+    font-size: 12px;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.7;
+}
+
+/* Ocultar indicador en móviles pequeños */
+@media (max-width: 480px) {
+    body.low-performance::before {
+        display: none;
+    }
+}
