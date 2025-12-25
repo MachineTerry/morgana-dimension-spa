@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dimensión de Morgana</title>
     
-       <!-- Ambos archivos CSS -->
+    <!-- CSS optimizado -->
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="styles-enhanced.css">
+    <link rel="stylesheet" href="styles-low-performance.css">
 </head>
 <body>
     <!-- Loading Screen -->
@@ -17,8 +18,34 @@
         </div>
     </div>
 
-    <!-- Botón flotante de música -->
+    <!-- Botones flotantes -->
     <button id="musicBtn" onclick="toggleMusic()">🔇</button>
+    <button id="performanceBtn" class="performance-toggle" title="Modo de rendimiento">⚙️</button>
+
+    <!-- Panel de configuración de rendimiento -->
+    <div id="performancePanel" class="performance-panel hidden">
+        <h3>Configuración de Rendimiento</h3>
+        <div class="performance-options">
+            <label>
+                <input type="radio" name="performance" value="auto" checked>
+                <span>Automático</span>
+                <small>Detecta y ajusta según tu dispositivo</small>
+            </label>
+            <label>
+                <input type="radio" name="performance" value="high">
+                <span>Alto Rendimiento</span>
+                <small>Todos los efectos visuales</small>
+            </label>
+            <label>
+                <input type="radio" name="performance" value="low">
+                <span>Bajo Rendimiento</span>
+                <small>Optimizado para conexiones lentas</small>
+            </label>
+        </div>
+        <div class="performance-info">
+            <small id="performanceStatus"></small>
+        </div>
+    </div>
 
     <!-- Vista del Hipercubo -->
     <div id="cube-view">
@@ -268,7 +295,7 @@
 </div>
 
 
-        <script type="importmap">
+    <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
@@ -276,7 +303,10 @@
       }
     }
     </script>
-    
+
+    <!-- Performance Manager debe cargarse primero -->
+    <script src="performance-manager.js"></script>
+    <script src="performance-ui.js"></script>
     <script src="zones-content.js"></script>
     <script src="navigation-enhanced.js"></script>
     <script type="module" src="hypercube.js"></script>
